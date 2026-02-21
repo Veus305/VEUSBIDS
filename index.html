@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Veus Bids — Neural Auction Matrix</title>
+  <script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+  <script>(function(){ emailjs.init("1mjQE-OuWkn11Qlh-"); })();</script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --plasma: #00FFD4;
+      --plasma2: #7B2FFF;
+      --acid: #C8FF00;
+      --void: #03010A;
+      --deep: #080520;
+      --surface: rgba(0,255,212,0.04);
+      --border: rgba(0,255,212,0.18);
+      --red: #FF2D55;
+      --gold: #FFD700;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      background: var(--void);
+      color: #c8ffe8;
+      font-family: 'Rajdhani', sans-serif;
+      padding-top: 90px;
+      overflow-x: hidden;
+      cursor: crosshair;
+    }
+
+    /* ─── ALIEN GRID BACKGROUND ─── */
+    body::before {
+      content:'';
+      position:fixed; inset:0; z-index:0;
+      background:
+        linear-gradient(rgba(0,255,212,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,212,0.025) 1px, transparent 1px);
+      background-size: 60px 60px;
+      animation: gridPulse 8s ease-in-out infinite;
+      pointer-events:none;
+    }
+    body::after {
+      content:'';
+      position:fixed; inset:0; z-index:0;
+      background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(123,47,255,0.15) 0%, transparent 70%),
+                  radial-gradient(ellipse 60% 60% at 80% 80%, rgba(0,255,212,0.08) 0%, transparent 60%);
+      pointer-events:none;
+    }
+    @keyframes gridPulse {
+      0%,100%{opacity:0.6} 50%{opacity:1}
+    }
+
+    /* ─── SCANLINES ─── */
+    .scanlines {
+      position:fixed; inset:0; z-index:1; pointer-events:none;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,255,212,0.012) 2px,
+        rgba(0,255,212,0.012) 4px
+      );
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      position:fixed; top:0; width:100%; z-index:1000;
+      background: rgba(3,1,10,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 5%;
+      height: 90px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    nav::after {
+      content:'';
+      position:absolute; bottom:0; left:0; right:0; height:1px;
+      background: linear-gradient(90deg, transparent, var(--plasma), var(--plasma2), transparent);
+      animation: scanH 4s linear infinite;
+    }
+    @keyframes scanH {
+      0%{background-position:-100% 0} 100%{background-position:200% 0}
+    }
+
+    .logo {
+      font-family:'Orbitron',monospace;
+      font-size:1.6rem; font-weight:900;
+      color: var(--plasma);
+      display:flex; align-items:center; gap:14px;
+      text-shadow: 0 0 20px rgba(0,255,212,0.6), 0 0 40px rgba(0,255,212,0.2);
+      letter-spacing:3px;
+    }
+    .logo-icon {
+      width:52px; height:52px;
+      border-radius:50%;
+      border:2px solid var(--plasma);
+      box-shadow: 0 0 20px rgba(0,255,212,0.5), inset 0 0 15px rgba(0,255,212,0.1);
+      display:flex; align-items:center; justify-content:center;
+      font-size:1.4rem;
+      animation: logoPulse 3s ease-in-out infinite;
+      overflow:hidden;
+      position:relative;
+    }
+    .logo-icon img {
+      width:100%; height:100%; object-fit:cover; border-radius:50%;
+    }
+    @keyframes logoPulse {
+      0%,100%{box-shadow:0 0 20px rgba(0,255,212,0.5), inset 0 0 15px rgba(0,255,212,0.1)}
+      50%{box-shadow:0 0 40px rgba(0,255,212,0.9), inset 0 0 25px rgba(0,255,212,0.2)}
+    }
+
+    .logo-text-sub {
+      font-size:0.5rem; letter-spacing:6px; color:rgba(0,255,212,0.5); display:block; margin-top:2px;
+    }
+
+    /* ─── BUTTONS ─── */
+    .btn {
+      font-family:'Orbitron',monospace;
+      font-size:0.65rem; font-weight:700; letter-spacing:2px;
+      background: transparent;
+      color: var(--plasma);
+      padding: 10px 20px;
+      border: 1px solid var(--plasma);
+      border-radius:2px;
+      cursor: pointer;
+      position:relative; overflow:hidden;
+      text-transform:uppercase;
+      transition: all 0.3s;
+    }
+    .btn::before {
+      content:'';
+      position:absolute; top:0; left:-100%; width:100%; height:100%;
+      background: linear-gradient(90deg, transparent, rgba(0,255,212,0.15), transparent);
+      transition: left 0.4s;
+    }
+    .btn:hover::before { left:100%; }
+    .btn:hover {
+      background: rgba(0,255,212,0.1);
+      box-shadow: 0 0 20px rgba(0,255,212,0.3), inset 0 0 15px rgba(0,255,212,0.05);
+      color:white;
+    }
+    .btn-danger {
+      color: var(--red);
+      border-color: var(--red);
+    }
+    .btn-danger:hover {
+      background: rgba(255,45,85,0.1);
+      box-shadow: 0 0 20px rgba(255,45,85,0.3);
+    }
+    #toadmin { text-decoration:none; color:inherit; }
+
+    /* ─── HERO ─── */
+    .hero {
+      text-align:center; padding: 50px 20px 10px;
+      position:relative; z-index:2;
+    }
+    .hero h1 {
+      font-family:'Orbitron',monospace;
+      font-size:clamp(2rem, 5vw, 4rem);
+      font-weight:900;
+      letter-spacing:8px;
+      background: linear-gradient(135deg, var(--plasma), var(--plasma2), var(--acid));
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+      text-transform:uppercase;
+      filter: drop-shadow(0 0 30px rgba(0,255,212,0.4));
+    }
+    .hero-sub {
+      font-family:'Share Tech Mono', monospace;
+      font-size:0.8rem; letter-spacing:4px;
+      color:rgba(0,255,212,0.5); margin-top:8px;
+    }
+    .hero-line {
+      width:300px; height:1px; margin:20px auto;
+      background: linear-gradient(90deg, transparent, var(--plasma), var(--plasma2), transparent);
+    }
+
+    /* ─── STATUS BAR ─── */
+    .status-bar {
+      display:flex; justify-content:center; gap:40px; flex-wrap:wrap;
+      padding:10px 5%; margin-bottom:20px; position:relative; z-index:2;
+    }
+    .status-item {
+      font-family:'Share Tech Mono',monospace; font-size:0.7rem;
+      color:rgba(0,255,212,0.5); letter-spacing:2px;
+      display:flex; align-items:center; gap:8px;
+    }
+    .status-dot {
+      width:6px; height:6px; border-radius:50%;
+      background:var(--plasma);
+      box-shadow:0 0 8px var(--plasma);
+      animation:blink 2s ease-in-out infinite;
+    }
+    .status-dot.red { background:var(--red); box-shadow:0 0 8px var(--red); }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+    /* ─── GRID ─── */
+    .container { max-width:1300px; margin:auto; padding:20px; position:relative; z-index:2; }
+    .auction-grid {
+      display:grid;
+      grid-template-columns:repeat(auto-fill, minmax(380px, 1fr));
+      gap:30px; margin-top:10px;
+    }
+
+    /* ─── CARD ─── */
+    .card {
+      background: rgba(0,255,212,0.03);
+      border:1px solid rgba(0,255,212,0.12);
+      border-radius:4px;
+      overflow:hidden;
+      position:relative;
+      transition: all 0.5s;
+      clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+    }
+    .card::before {
+      content:'';
+      position:absolute; top:0; left:0; right:0; height:2px;
+      background: linear-gradient(90deg, transparent, var(--plasma), transparent);
+      opacity:0; transition: opacity 0.3s;
+    }
+    .card::after {
+      content:'';
+      position:absolute; inset:0;
+      background: linear-gradient(135deg, rgba(0,255,212,0.05) 0%, transparent 50%);
+      opacity:0; transition:opacity 0.3s; pointer-events:none;
+    }
+    .card:hover {
+      border-color: rgba(0,255,212,0.4);
+      box-shadow: 0 0 40px rgba(0,255,212,0.1), 0 20px 60px rgba(0,0,0,0.5);
+      transform: translateY(-4px);
+    }
+    .card:hover::before, .card:hover::after { opacity:1; }
+    .card.hidden { height:0; padding:0; margin:0; opacity:0; overflow:hidden; pointer-events:none; }
+
+    /* Corner decorations */
+    .card-corner {
+      position:absolute; width:12px; height:12px;
+      border-color:var(--plasma); border-style:solid;
+      z-index:3;
+    }
+    .card-corner.tl { top:8px; left:8px; border-width:1px 0 0 1px; }
+    .card-corner.tr { top:8px; right:8px; border-width:1px 1px 0 0; }
+    .card-corner.bl { bottom:8px; left:8px; border-width:0 0 1px 1px; }
+    .card-corner.br { bottom:8px; right:8px; border-width:0 1px 1px 0; }
+
+    /* ─── IMAGE ─── */
+    .card-img-wrap {
+      position:relative; height:220px; overflow:hidden;
+    }
+    .card-img-wrap img {
+      width:100%; height:100%; object-fit:cover;
+      filter: saturate(0.8) brightness(0.9);
+      transition: all 0.5s;
+    }
+    .card:hover .card-img-wrap img { filter:saturate(1.1) brightness(1); transform:scale(1.03); }
+
+    .img-overlay {
+      position:absolute; inset:0;
+      background: linear-gradient(180deg, transparent 40%, rgba(3,1,10,0.95) 100%),
+                  linear-gradient(90deg, rgba(0,255,212,0.05), transparent 50%, rgba(123,47,255,0.05));
+    }
+    .img-scan {
+      position:absolute; top:0; left:0; right:0; height:2px;
+      background: rgba(0,255,212,0.6);
+      animation: imgScan 3s linear infinite;
+      opacity:0.5;
+    }
+    @keyframes imgScan { 0%{top:0} 100%{top:100%} }
+
+    .img-id {
+      position:absolute; top:12px; right:12px;
+      font-family:'Share Tech Mono',monospace; font-size:0.65rem;
+      color:var(--plasma); letter-spacing:2px;
+      background:rgba(0,0,0,0.6); padding:4px 8px;
+      border:1px solid rgba(0,255,212,0.2); border-radius:2px;
+    }
+
+    /* ─── CARD INFO ─── */
+    .info { padding:20px; }
+
+    .card-label {
+      font-family:'Share Tech Mono',monospace; font-size:0.6rem;
+      color:rgba(0,255,212,0.4); letter-spacing:4px; text-transform:uppercase;
+      margin-bottom:4px;
+    }
+    .card-name {
+      font-family:'Orbitron',monospace; font-size:1.1rem; font-weight:700;
+      color:white; letter-spacing:1px; margin-bottom:4px;
+      text-shadow:0 0 20px rgba(0,255,212,0.3);
+    }
+    .card-loc {
+      font-family:'Share Tech Mono',monospace; font-size:0.7rem;
+      color:rgba(0,255,212,0.5); letter-spacing:2px; margin-bottom:8px;
+    }
+    .card-desc {
+      font-size:0.85rem; color:rgba(200,255,232,0.6); line-height:1.6;
+      border-left:2px solid rgba(0,255,212,0.2); padding-left:12px; margin-bottom:15px;
+    }
+
+    /* ─── TIMER ─── */
+    .timer-wrap {
+      margin: 15px 0;
+      border:1px solid rgba(255,45,85,0.3);
+      border-radius:2px; padding:12px 16px;
+      background:rgba(255,45,85,0.05);
+      display:flex; justify-content:space-between; align-items:center;
+      position:relative; overflow:hidden;
+    }
+    .timer-wrap::before {
+      content:'';
+      position:absolute; top:0; left:0; bottom:0; width:3px;
+      background:var(--red);
+      box-shadow:0 0 10px var(--red);
+    }
+    .timer-label {
+      font-family:'Share Tech Mono',monospace; font-size:0.6rem;
+      color:rgba(255,45,85,0.7); letter-spacing:3px; text-transform:uppercase;
+    }
+    .timer-value {
+      font-family:'Orbitron',monospace; font-size:1.6rem; font-weight:900;
+      color: var(--red);
+      text-shadow:0 0 20px rgba(255,45,85,0.6);
+      letter-spacing:2px;
+    }
+    .timer-value.sold-txt {
+      font-size:0.9rem;
+      color:#00FF88;
+      text-shadow:0 0 20px rgba(0,255,136,0.6);
+    }
+    .timer-wrap.sold-wrap {
+      border-color:rgba(0,255,136,0.3);
+      background:rgba(0,255,136,0.05);
+    }
+    .timer-wrap.sold-wrap::before { background:#00FF88; box-shadow:0 0 10px #00FF88; }
+
+    /* ─── PRICE ─── */
+    .price-block {
+      display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:16px;
+    }
+    .price-label {
+      font-family:'Share Tech Mono',monospace; font-size:0.6rem;
+      color:rgba(0,255,212,0.4); letter-spacing:3px;
+    }
+    .price-value {
+      font-family:'Orbitron',monospace; font-size:1.8rem; font-weight:900;
+      color:var(--plasma);
+      text-shadow:0 0 25px rgba(0,255,212,0.5);
+    }
+
+    /* ─── WINNER ─── */
+    .winner {
+      background:rgba(0,255,136,0.08);
+      border:1px solid rgba(0,255,136,0.3);
+      color:#00FF88;
+      padding:14px 16px;
+      text-align:center;
+      font-family:'Orbitron',monospace; font-size:0.75rem; font-weight:700;
+      letter-spacing:3px; border-radius:2px;
+      text-shadow:0 0 15px rgba(0,255,136,0.5);
+      animation:winnerPulse 2s ease-in-out infinite;
+    }
+    @keyframes winnerPulse {
+      0%,100%{box-shadow:0 0 10px rgba(0,255,136,0.1)}
+      50%{box-shadow:0 0 30px rgba(0,255,136,0.3)}
+    }
+
+    /* ─── BID FORM ─── */
+    .bid-form { margin-top:10px; }
+    .bid-form input {
+      width:100%; padding:12px 16px; margin:6px 0;
+      background:rgba(0,255,212,0.03);
+      border:1px solid rgba(0,255,212,0.15);
+      border-radius:2px;
+      color:#c8ffe8; font-family:'Rajdhani',sans-serif; font-size:0.95rem;
+      transition:all 0.3s;
+      outline:none;
+    }
+    .bid-form input:focus {
+      border-color:rgba(0,255,212,0.5);
+      background:rgba(0,255,212,0.06);
+      box-shadow:0 0 20px rgba(0,255,212,0.1);
+    }
+    .bid-form input::placeholder { color:rgba(0,255,212,0.25); font-size:0.8rem; letter-spacing:1px; }
+
+    .bid-btn {
+      width:100%; padding:14px;
+      font-family:'Orbitron',monospace; font-size:0.75rem; font-weight:700; letter-spacing:4px;
+      background: linear-gradient(135deg, rgba(0,255,212,0.15), rgba(123,47,255,0.15));
+      color:var(--plasma);
+      border:1px solid var(--plasma); border-radius:2px;
+      cursor:pointer; text-transform:uppercase;
+      position:relative; overflow:hidden;
+      transition:all 0.3s; margin-top:8px;
+    }
+    .bid-btn::before {
+      content:'';
+      position:absolute; inset:0;
+      background: linear-gradient(135deg, rgba(0,255,212,0.2), rgba(123,47,255,0.2));
+      opacity:0; transition:opacity 0.3s;
+    }
+    .bid-btn:hover::before { opacity:1; }
+    .bid-btn:hover {
+      box-shadow:0 0 30px rgba(0,255,212,0.4), 0 0 60px rgba(0,255,212,0.1);
+      color:white; transform:translateY(-1px);
+    }
+
+    /* ─── ADMIN PANEL ─── */
+    #adminPanel {
+      display:none; position:fixed; inset:0;
+      background:rgba(3,1,10,0.97); z-index:2000;
+      justify-content:center; align-items:center;
+      backdrop-filter:blur(10px);
+    }
+    .admin-box {
+      background:rgba(0,255,212,0.03);
+      border:1px solid rgba(0,255,212,0.2);
+      padding:40px; border-radius:4px;
+      width:90%; max-width:600px;
+      position:relative;
+      clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 30px 100%, 0 calc(100% - 30px));
+    }
+    .admin-box::before {
+      content:'';
+      position:absolute; top:0; left:0; right:0; height:1px;
+      background: linear-gradient(90deg, transparent, var(--plasma), var(--plasma2), transparent);
+    }
+    .admin-title {
+      font-family:'Orbitron',monospace; font-size:1.3rem; font-weight:700;
+      color:var(--plasma); text-align:center; letter-spacing:4px;
+      margin-bottom:25px; text-transform:uppercase;
+    }
+    .admin-box input, .admin-box textarea {
+      width:100%; padding:12px 16px; margin:6px 0;
+      background:rgba(0,255,212,0.03);
+      border:1px solid rgba(0,255,212,0.15); border-radius:2px;
+      color:#c8ffe8; font-family:'Rajdhani',sans-serif; font-size:1rem;
+      outline:none; transition:all 0.3s; resize:vertical;
+    }
+    .admin-box input:focus, .admin-box textarea:focus {
+      border-color:rgba(0,255,212,0.5);
+      background:rgba(0,255,212,0.06);
+      box-shadow:0 0 20px rgba(0,255,212,0.1);
+    }
+    .admin-box textarea { min-height:80px; }
+    .admin-close {
+      position:absolute; top:15px; right:20px;
+      font-family:'Orbitron',monospace; font-size:1rem;
+      color:rgba(0,255,212,0.5); cursor:pointer;
+      transition:color 0.2s; background:none; border:none; letter-spacing:2px;
+    }
+    .admin-close:hover { color:var(--red); }
+
+    /* ─── PARTICLES ─── */
+    .particle {
+      position:fixed; width:2px; height:2px; border-radius:50%;
+      background:var(--plasma); pointer-events:none;
+      animation:float 8s ease-in-out infinite;
+      z-index:1;
+    }
+    @keyframes float {
+      0%{transform:translateY(100vh) translateX(0) scale(0); opacity:0}
+      10%{opacity:1}
+      90%{opacity:0.5}
+      100%{transform:translateY(-100px) translateX(var(--drift)) scale(1); opacity:0}
+    }
+
+    /* ─── CORNER GLOW ─── */
+    .corner-glow {
+      position:fixed; width:400px; height:400px; border-radius:50%;
+      background:radial-gradient(circle, rgba(0,255,212,0.06) 0%, transparent 70%);
+      pointer-events:none; z-index:0;
+      animation:cornerFloat 12s ease-in-out infinite;
+    }
+    @keyframes cornerFloat {
+      0%,100%{transform:translate(0,0)} 50%{transform:translate(30px,20px)}
+    }
+
+    /* Empty state */
+    .empty-state {
+      grid-column:1/-1; text-align:center; padding:80px 20px;
+    }
+    .empty-icon {
+      font-size:4rem; margin-bottom:20px; opacity:0.3;
+    }
+    .empty-text {
+      font-family:'Orbitron',monospace; font-size:1rem; letter-spacing:4px;
+      color:rgba(0,255,212,0.3); text-transform:uppercase;
+    }
+
+    /* ─── RESPONSIVE ─── */
+    @media(max-width:600px){
+      .logo { font-size:1.2rem; }
+      .auction-grid { grid-template-columns:1fr; }
+      .btn { padding:8px 14px; font-size:0.55rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="scanlines"></div>
+  <div class="corner-glow" style="top:-100px; left:-100px;"></div>
+  <div class="corner-glow" style="bottom:-100px; right:-100px; animation-delay:-6s; background:radial-gradient(circle, rgba(123,47,255,0.06) 0%, transparent 70%);"></div>
+
+  <nav>
+    <div class="logo">
+      <div class="logo-icon">
+        <img src="mpesa.png" alt="Veus" onerror="this.style.display='none'; this.parentElement.textContent='⬡'">
+      </div>
+      <div>
+        <span>VEUS B<a id="toadmin" href="perfectbid.html" target="_blank">I</a>DS</span>
+        <span class="logo-text-sub">NEURAL AUCTION MATRIX v2.4</span>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <div class="status-item" style="margin-right:10px;">
+        <div class="status-dot"></div>
+        <span style="font-size:0.6rem; letter-spacing:2px;">LIVE</span>
+      </div>
+      <button class="btn btn-danger" onclick="clearAllSold()">⬡ PURGE CLOSED</button>
+    </div>
+  </nav>
+
+  <div class="hero" style="position:relative;z-index:2;">
+    <div class="hero-line"></div>
+    <h1>LIVE AUCTION GRID</h1>
+    <p class="hero-sub">// QUANTUM BID PROCESSING ACTIVE — PLACE YOUR NEURAL SIGNATURE //</p>
+    <div class="hero-line"></div>
+  </div>
+
+  <div class="status-bar" id="globalStatus">
+    <div class="status-item"><div class="status-dot"></div><span id="liveCount">0 ACTIVE NODES</span></div>
+    <div class="status-item"><div class="status-dot red"></div><span id="soldCount">0 TERMINATED</span></div>
+    <div class="status-item" style="color:rgba(200,200,255,0.4);">
+      <span>⬡</span><span id="timeDisplay">--:--:--</span>
+    </div>
+  </div>
+
+  <div class="container">
+    <div id="auctions" class="auction-grid"></div>
+  </div>
+
+  <!-- ADMIN PANEL -->
+  <div id="adminPanel">
+    <div class="admin-box">
+      <button class="admin-close" onclick="document.getElementById('adminPanel').style.display='none'">✕ CLOSE</button>
+      <div class="admin-title">⬡ Deploy New Node</div>
+      <input type="text" id="adminName" placeholder="NODE DESIGNATION (Product Name)" required>
+      <textarea id="adminDesc" placeholder="SPECIMEN PARAMETERS (Description)" rows="3" required></textarea>
+      <input type="number" id="adminPrice" placeholder="BASE ACQUISITION VALUE (USD)" required>
+      <input type="text" id="adminLoc" placeholder="ORIGIN COORDINATES (Location)" required>
+      <input type="text" id="adminImg" placeholder="VISUAL MATRIX URL (Direct Image Link)" required>
+      <button class="btn" onclick="addProduct()" style="width:100%; margin-top:20px; padding:16px; font-size:0.85rem; letter-spacing:4px;">
+        ⬡ TRANSMIT TO LIVE MATRIX
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ── Particles
+    for(let i=0;i<20;i++){
+      const p=document.createElement('div');
+      p.className='particle';
+      p.style.left=Math.random()*100+'vw';
+      p.style.animationDelay=Math.random()*8+'s';
+      p.style.animationDuration=(6+Math.random()*6)+'s';
+      p.style.setProperty('--drift',(Math.random()-0.5)*200+'px');
+      if(Math.random()>0.7){p.style.background='#7B2FFF';}
+      if(Math.random()>0.85){p.style.background='#C8FF00';}
+      document.body.appendChild(p);
+    }
+
+    // ── Clock
+    function updateClock(){
+      const now=new Date();
+      document.getElementById('timeDisplay').textContent=
+        now.toTimeString().slice(0,8)+' UTC';
+    }
+    setInterval(updateClock,1000); updateClock();
+
+    // ── Core logic
+    let auctions = JSON.parse(localStorage.getItem('veus_auctions')) || [];
+    let nextVAID = parseInt(localStorage.getItem('nextVAID')) || 1;
+
+    function cleanupOldAuctions() {
+      const now = Date.now();
+      auctions = auctions.filter(a => {
+        if (a.sold && a.soldTime && (now - a.soldTime) > 20*60*1000) return false;
+        return true;
+      });
+      localStorage.setItem('veus_auctions', JSON.stringify(auctions));
+    }
+
+    function clearAllSold() {
+      if(confirm("PURGE ALL CLOSED NODES FROM MATRIX?")) {
+        auctions = auctions.filter(a => !a.sold);
+        localStorage.setItem('veus_auctions', JSON.stringify(auctions));
+        renderAuctions();
+      }
+    }
+
+    function openAdmin() {
+      document.getElementById('adminPanel').style.display = 'flex';
+    }
+
+    function addProduct() {
+      const id = "VAID" + nextVAID++;
+      localStorage.setItem('nextVAID', nextVAID);
+      const product = {
+        id,
+        name: document.getElementById('adminName').value.trim(),
+        desc: document.getElementById('adminDesc').value.trim(),
+        price: parseFloat(document.getElementById('adminPrice').value),
+        location: document.getElementById('adminLoc').value.trim(),
+        image: document.getElementById('adminImg').value.trim(),
+        endTime: Date.now() + 5*60*1000,
+        soldTime: null,
+        highestName: null,
+        highestEmail: null,
+        sold: false
+      };
+      auctions.push(product);
+      localStorage.setItem('veus_auctions', JSON.stringify(auctions));
+      document.getElementById('adminPanel').style.display = 'none';
+      renderAuctions();
+      alert("NODE DEPLOYED: " + id + " — LIVE FOR 5 MINUTES.");
+    }
+
+    function updateStatus() {
+      const live = auctions.filter(a=>!a.sold).length;
+      const sold = auctions.filter(a=>a.sold).length;
+      document.getElementById('liveCount').textContent = live + ' ACTIVE NODES';
+      document.getElementById('soldCount').textContent = sold + ' TERMINATED';
+    }
+
+    function renderAuctions() {
+      cleanupOldAuctions();
+      const container = document.getElementById('auctions');
+      container.innerHTML = '';
+      const now = Date.now();
+      updateStatus();
+
+      if(auctions.length === 0){
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">⬡</div>
+            <div class="empty-text">NO ACTIVE NODES DETECTED</div>
+            <div class="empty-text" style="font-size:0.6rem;margin-top:10px;opacity:0.5;">AWAITING TRANSMISSION FROM ADMIN MATRIX</div>
+          </div>`;
+        return;
+      }
+
+      auctions.forEach(a => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        if (a.sold && a.soldTime && (now - a.soldTime) > 20*60*1000) {
+          card.classList.add('hidden');
+        }
+
+        card.innerHTML = `
+          <div class="card-corner tl"></div>
+          <div class="card-corner tr"></div>
+          <div class="card-corner bl"></div>
+          <div class="card-corner br"></div>
+          <div class="card-img-wrap">
+            <img src="${a.image}"
+                 onerror="this.onerror=null;this.src='https://via.placeholder.com/400x250/030118/00FFD4?text=NO+VISUAL+DATA'"
+                 style="display:block;">
+            <div class="img-overlay"></div>
+            <div class="img-scan"></div>
+            <div class="img-id">${a.id}</div>
+          </div>
+          <div class="info">
+            <div class="card-label">SPECIMEN DESIGNATION</div>
+            <div class="card-name">${a.name}</div>
+            <div class="card-loc">⬡ ${a.location}</div>
+            <div class="card-desc">${a.desc}</div>
+
+            <div class="timer-wrap ${a.sold ? 'sold-wrap' : ''}" id="timer-wrap-${a.id}">
+              <span class="timer-label">${a.sold ? 'STATUS' : 'TIME REMAINING'}</span>
+              <span class="timer-value ${a.sold ? 'sold-txt' : ''}" id="timer-${a.id}">${a.sold ? '⬡ NODE CLOSED' : '5:00'}</span>
+            </div>
+
+            <div class="price-block">
+              <div>
+                <div class="price-label">CURRENT ACQUISITION VALUE</div>
+                <div class="price-value">$${a.price.toLocaleString()}</div>
+              </div>
+            </div>
+
+            ${a.sold ? `<div class="winner">⬡ ACQUIRED BY ${(a.highestName || 'UNKNOWN ENTITY').toUpperCase()}</div>` : `
+            <div class="bid-form">
+              <input type="text" id="name-${a.id}" placeholder="NEURAL SIGNATURE (Full Name)">
+              <input type="email" id="email-${a.id}" placeholder="QUANTUM ADDRESS (Email)">
+              <input type="number" id="amount-${a.id}" placeholder="BID EXCEEDING $${a.price}" min="${a.price + 1}">
+              <button class="bid-btn" onclick="placeBid('${a.id}')">⬡ TRANSMIT BID SEQUENCE</button>
+            </div>`}
+          </div>
+        `;
+        container.appendChild(card);
+        if (!a.sold) startTimer(a.id);
+      });
+    }
+
+    function startTimer(id) {
+      const auction = auctions.find(x => x.id === id);
+      if (!auction || auction.sold) return;
+      const timerEl = document.getElementById(`timer-${id}`);
+      const wrapEl = document.getElementById(`timer-wrap-${id}`);
+
+      const interval = setInterval(() => {
+        const now = Date.now();
+        const diff = auction.endTime - now;
+
+        if (diff <= 0) {
+          clearInterval(interval);
+          if(timerEl){ timerEl.textContent = "⬡ NODE CLOSED"; timerEl.className='timer-value sold-txt'; }
+          if(wrapEl) wrapEl.classList.add('sold-wrap');
+          auction.sold = true;
+          auction.soldTime = now;
+          localStorage.setItem('veus_auctions', JSON.stringify(auctions));
+          if (auction.highestName) {
+            emailjs.send("default_service","service_o9h1l0m",{
+              to_email:"vendrickagie@gmail.com",
+              winner_name:auction.highestName,
+              winner_email:auction.highestEmail,
+              item_name:auction.name,
+              item_id:auction.id,
+              winning_bid:auction.price,
+              date_time:new Date().toLocaleString()
+            });
+          }
+          renderAuctions(); return;
+        }
+
+        const mins = Math.floor(diff/60000);
+        const secs = Math.floor((diff%60000)/1000);
+        if(timerEl) timerEl.textContent = `${mins}:${secs.toString().padStart(2,'0')}`;
+
+        // Urgent flash when under 60 sec
+        if(diff < 60000 && wrapEl){
+          wrapEl.style.animation='urgentPulse 0.5s ease-in-out infinite';
+        }
+      }, 1000);
+    }
+
+    // Inject urgentPulse keyframe
+    const style = document.createElement('style');
+    style.textContent = `@keyframes urgentPulse {
+      0%,100%{background:rgba(255,45,85,0.05)}
+      50%{background:rgba(255,45,85,0.2)}
+    }`;
+    document.head.appendChild(style);
+
+    function placeBid(id) {
+      const auction = auctions.find(x => x.id === id);
+      if (auction.sold) return alert("NODE TERMINATED — ACQUISITION WINDOW CLOSED");
+
+      const name   = document.getElementById(`name-${id}`).value.trim();
+      const email  = document.getElementById(`email-${id}`).value.trim();
+      const amount = parseFloat(document.getElementById(`amount-${id}`).value);
+
+      if (!name || !email || !amount || amount <= auction.price) {
+        alert("INVALID TRANSMISSION — ENSURE BID EXCEEDS CURRENT VALUE");
+        return;
+      }
+
+      auction.price      = amount;
+      auction.highestName  = name;
+      auction.highestEmail = email;
+      auction.endTime    = Date.now() + 5*60*1000;
+      localStorage.setItem('veus_auctions', JSON.stringify(auctions));
+
+      emailjs.send("default_service","service_vzhhoj4",{
+        to_email:"vendrickagie@gmail.com",
+        bidder_name:name,
+        bidder_email:email,
+        bid_amount:amount,
+        item_name:auction.name,
+        item_id:auction.id,
+        time:new Date().toLocaleString()
+      });
+
+      alert(`⬡ BID SEQUENCE ACCEPTED — $${amount} BY ${name.toUpperCase()} — COUNTDOWN RESET`);
+      renderAuctions();
+    }
+
+    window.onload = () => {
+      cleanupOldAuctions();
+      renderAuctions();
+    };
+  </script>
+</body>
+</html>
